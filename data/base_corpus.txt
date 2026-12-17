@@ -1,0 +1,60 @@
+Today we check the data pipeline and fix the broken job.
+The engineer writes a test before the code goes live.
+We measure the latency of every request in the system.
+The model reads the input and returns a clear answer.
+Today we review the dashboard and check the error rate.
+A small change can break the whole training run.
+We store the features in a table with a clear schema.
+The pipeline moves data from the source to the warehouse.
+Today we train the model on clean and labeled data.
+The team ships the service after the tests pass.
+We log every prediction so we can debug it later.
+The cache saves time when the same question returns.
+Today we compare two models and pick the better one.
+Good data beats a bigger model almost every time.
+We check the schema before we load the new file.
+The service scales when the traffic grows in the morning.
+Today we write the report and share it with the team.
+A clear metric tells us if the change really helped.
+We version the dataset so the run can be repeated.
+The engineer reads the logs and finds the slow query.
+Today we tune the batch size and watch the loss fall.
+The gateway routes each request to a healthy provider.
+We set a budget for every team that calls the model.
+The fallback path keeps the service up during an outage.
+Today we add a citation check to the search system.
+The retriever finds the right passage for the question.
+We rerank the results so the best answer comes first.
+A grounded answer cites the source it came from.
+Today we label the edge cases the model got wrong.
+The drift monitor warns us when the data changes.
+We compare the new distribution with the reference one.
+The alert fires when the shift crosses the threshold.
+Today we freeze the base model and train the adapter.
+A low rank update can steer a large frozen model.
+We merge the adapter back into the original weights.
+The merged model answers in the new style at once.
+Today we count the parameters that actually train.
+The adapter is small but the effect is easy to see.
+We save the checkpoint after every epoch of training.
+The loss curve bends down as the model learns the text.
+Today we sample the output and read it with care.
+A seeded run gives the same result every single time.
+We write the unit test for the gradient by hand.
+The finite difference check proves the backward pass.
+Today we profile the code and cut the wasted work.
+The attention layer lets each token read the past.
+We mask the future so the model cannot cheat.
+The residual stream carries the signal through layers.
+Today we normalize the activations to keep training stable.
+A warmup schedule protects the first fragile steps.
+We clip the gradient when the norm grows too large.
+The optimizer adapts the step size for each weight.
+Today we deploy the model behind a simple api.
+The health check answers before the traffic arrives.
+We watch the p95 latency during the morning peak.
+A circuit breaker stops calls to a failing provider.
+Today we write the runbook for the on call engineer.
+The postmortem names the cause and the fix plainly.
+We automate the check that caught us last quarter.
+The dashboard shows green across every service today.
