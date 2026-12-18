@@ -55,7 +55,7 @@ W' = W + (alpha / r) · B @ A,   A ∈ R^(r×in),  B ∈ R^(out×r),  r << min(i
 pip install -e ".[dev]"
 lora-finetune demo                 # full run, ~1 minute on CPU
 lora-finetune demo --out results.json
-python -m pytest -q                # 36 tests
+python -m pytest -q                # 48 tests
 ```
 
 No API keys, no downloads, fully offline and seeded/deterministic.
@@ -92,13 +92,47 @@ src/lora_finetuning/
   autodiff.py    reverse-mode autodiff over NumPy (matmul, softmax, layernorm, GELU, embedding, CE)
   tokenizer.py   character-level tokenizer
   model.py       TinyTransformer, Linear with LoRA adapter, merge/unmerge, freeze
-  train.py       Adam, batching, train loop, evaluation, sampling
+  schedule.py    LR schedules: linear warmup + cosine decay, constant
+  train.py       Adam, batching, train loop, grad clipping, evaluation, sampling
   cli.py         demo: pretrain -> LoRA -> merge check -> JSON report
 data/
   base_corpus.txt    original pretraining sentences
   style_corpus.txt   original fine-tuning sentences (different voice)
-tests/               36 tests
+tests/               48 tests
 ```
+
+## Learning-rate schedule and gradient clipping
+
+Training uses **linear warmup + cosine decay** with **global
+gradient-norm clipping** by default: warmup over the first 5% of
+steps, cosine decay to 10% of the base lr, gradients clipped to norm
+1.0. The schedule used to be hard-coded in the training loop; it is
+now a small inspectable object (`WarmupCosineSchedule`, steps
+1-indexed) and every knob is a `train_steps` option — defaults
+reproduce the original behaviour exactly (pinned by a test against
+the legacy formula).
+
+```python
+from lora_finetuning import WarmupCosineSchedule, train_steps
+
+history = train_steps(model, ids, steps=300, lr=1e-2)          # defaults
+history = train_steps(model, ids, steps=300, lr=1e-2,
+                      warmup_ratio=0.1, min_lr_ratio=0.0,     # longer warmup, decay to 0
+                      max_grad_norm=0.5)                      # tighter clipping
+history = train_steps(model, ids, steps=300, schedule="constant",
+                      max_grad_norm=None)                     # no decay, no clipping
+
+schedule = WarmupCosineSchedule(base_lr=1e-2, total_steps=300)
+schedule.lr_at(1), schedule.lr_at(15), schedule.lr_at(300)     # ramp -> peak -> floor
+```
+
+`schedule=` also accepts `"cosine"` (decay with no warmup) or any
+object with an `lr_at(step)` method. History entries record the `lr`
+actually used and the pre-clip `grad_norm` at each logged step, so a
+run's schedule and gradient spikes are visible after the fact.
+`clip_grad_norm(params, max_norm)` is exported for direct use; it
+scales gradients in place only when the global norm exceeds the cap
+and returns the pre-clip norm.
 
 ## Tests
 
@@ -113,6 +147,10 @@ tests/               36 tests
 - **Training** — overfit-a-tiny-batch loss decrease, seeded run
   reproducibility, and a short end-to-end run where LoRA measurably reduces
   style-corpus loss.
+- **Schedule & clipping** — default schedule pinned to the legacy
+  hard-coded formula, warmup ramp/peak/cosine floor, floor clamping
+  past the final step, option validation, clip scaling/direction/
+  no-op, and history `lr`/`grad_norm` recording.
 
 ## Limitations
 
