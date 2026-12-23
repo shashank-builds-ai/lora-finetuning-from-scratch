@@ -31,6 +31,10 @@ verified against finite differences in the tests.
    (`W += (alpha/r)·B@A`) with identical outputs, and unfold again.
 5. **Generation** before/after LoRA from the same prompt and seed, plus a
    JSON results file with full loss histories.
+6. **Adapter-only checkpoints** — save just the LoRA A/B matrices (1,792
+   parameters at the demo config) to one `.npz` file and load them onto a
+   fresh copy of the base model with identical logits; the base weights
+   are neither stored nor touched.
 
 ## The math, briefly
 
@@ -55,7 +59,7 @@ W' = W + (alpha / r) · B @ A,   A ∈ R^(r×in),  B ∈ R^(out×r),  r << min(i
 pip install -e ".[dev]"
 lora-finetune demo                 # full run, ~1 minute on CPU
 lora-finetune demo --out results.json
-python -m pytest -q                # 48 tests
+python -m pytest -q                # 57 tests
 ```
 
 No API keys, no downloads, fully offline and seeded/deterministic.
@@ -93,12 +97,13 @@ src/lora_finetuning/
   tokenizer.py   character-level tokenizer
   model.py       TinyTransformer, Linear with LoRA adapter, merge/unmerge, freeze
   schedule.py    LR schedules: linear warmup + cosine decay, constant
+  checkpoint.py  adapter-only save/load (.npz), validation, summaries
   train.py       Adam, batching, train loop, grad clipping, evaluation, sampling
   cli.py         demo: pretrain -> LoRA -> merge check -> JSON report
 data/
   base_corpus.txt    original pretraining sentences
   style_corpus.txt   original fine-tuning sentences (different voice)
-tests/               48 tests
+tests/               57 tests
 ```
 
 ## Learning-rate schedule and gradient clipping
@@ -134,6 +139,41 @@ run's schedule and gradient spikes are visible after the fact.
 scales gradients in place only when the global norm exceeds the cap
 and returns the pre-clip norm.
 
+## Adapter checkpoints: save/load just the LoRA matrices
+
+One frozen base, many small task adapters -- that only works if an
+adapter can be persisted and swapped without copying the base model.
+`save_adapter` writes only the A/B matrices plus rank/alpha/layer and
+model-config metadata to a single `.npz` (atomically, via temp file +
+rename); `load_adapter` re-attaches them to a fresh base:
+
+```python
+from lora_finetuning import (
+    LoRAConfig, ModelConfig, TinyTransformer,
+    adapter_summary, load_adapter, save_adapter,
+)
+
+model = TinyTransformer(ModelConfig(vocab_size=37), seed=7)
+model.add_lora(LoRAConfig(rank=4, alpha=8.0))
+# ... pretrain / fine-tune as in the demo ...
+print(adapter_summary(model)["parameters"])   # 1792
+
+save_adapter(model, "style-adapter.npz", metadata={"task": "style"})
+fresh = TinyTransformer(ModelConfig(vocab_size=37), seed=7)  # same base
+load_adapter(fresh, "style-adapter.npz")      # identical logits to `model`
+```
+
+Loading mirrors `add_lora` semantics: the base is frozen and the
+loaded adapters are the trainable parameters; existing adapters on
+the same layers are replaced, and extra adapters absent from the
+checkpoint are an error unless `strict=False`. Everything is
+validated *before* the model is touched -- format/version, model
+config, layer set, every array shape and finiteness -- so a corrupt
+or mismatched file raises `AdapterCheckpointError` and leaves the
+model unchanged. Saving with no adapters, or with adapters merged
+into the base (which would double-apply on load), is likewise an
+error: `unmerge_lora()` first.
+
 ## Tests
 
 - **Gradient checks** — every autodiff op (matmul incl. batched broadcast,
@@ -147,6 +187,11 @@ and returns the pre-clip norm.
 - **Training** — overfit-a-tiny-batch loss decrease, seeded run
   reproducibility, and a short end-to-end run where LoRA measurably reduces
   style-corpus loss.
+- **Adapter checkpoints** — round-trip onto a fresh base reproduces
+  logits exactly, checkpoint contains only adapter arrays, replace
+  existing adapters, merged/no-adapter saves rejected, corrupt /
+  wrong-version / config-mismatch / shape-mismatch loads rejected
+  with the model untouched, strict vs non-strict extra layers.
 - **Schedule & clipping** — default schedule pinned to the legacy
   hard-coded formula, warmup ramp/peak/cosine floor, floor clamping
   past the final step, option validation, clip scaling/direction/
