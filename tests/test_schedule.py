@@ -79,6 +79,11 @@ def test_min_lr_ratio_zero_decays_to_zero():
 def test_schedule_validation():
     with pytest.raises(ValueError):
         WarmupCosineSchedule(0.0, 100)
+    for bad_lr in (math.nan, math.inf, -math.inf):
+        with pytest.raises(ValueError, match="positive and finite"):
+            WarmupCosineSchedule(bad_lr, 100)
+        with pytest.raises(ValueError, match="positive and finite"):
+            make_schedule("warmup_cosine", bad_lr, 100)
     with pytest.raises(ValueError):
         WarmupCosineSchedule(0.1, 0)
     with pytest.raises(ValueError):
@@ -100,6 +105,11 @@ def test_constant_schedule():
     assert [schedule.lr_at(step) for step in (1, 2, 100)] == [3e-3, 3e-3, 3e-3]
     with pytest.raises(ValueError):
         ConstantSchedule(-1.0)
+    for bad_lr in (math.nan, math.inf, -math.inf):
+        with pytest.raises(ValueError, match="positive and finite"):
+            ConstantSchedule(bad_lr)
+        with pytest.raises(ValueError, match="positive and finite"):
+            make_schedule("constant", bad_lr, 100)
 
 
 def test_clip_grad_norm_scales_to_cap_and_reports_preclip():

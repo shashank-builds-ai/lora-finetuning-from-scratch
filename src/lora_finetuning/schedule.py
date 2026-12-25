@@ -31,12 +31,19 @@ def _check_step(step: int) -> None:
         raise ValueError(f"step is 1-indexed, got {step}")
 
 
+def _check_base_lr(base_lr: float) -> None:
+    # NaN slips past a plain ``base_lr <= 0`` check (every comparison
+    # with NaN is False) and inf passes it, so check finiteness too —
+    # either would silently poison every optimizer step.
+    if not math.isfinite(base_lr) or base_lr <= 0:
+        raise ValueError("base_lr must be positive and finite")
+
+
 class ConstantSchedule:
     """The same learning rate at every step (no warmup, no decay)."""
 
     def __init__(self, base_lr: float) -> None:
-        if base_lr <= 0:
-            raise ValueError("base_lr must be positive")
+        _check_base_lr(base_lr)
         self.base_lr = float(base_lr)
 
     def lr_at(self, step: int) -> float:
@@ -68,8 +75,7 @@ class WarmupCosineSchedule:
         warmup_ratio: float | None = None,
         min_lr_ratio: float = 0.1,
     ) -> None:
-        if base_lr <= 0:
-            raise ValueError("base_lr must be positive")
+        _check_base_lr(base_lr)
         if total_steps < 1:
             raise ValueError("total_steps must be at least 1")
         if warmup_steps is not None and warmup_ratio is not None:
